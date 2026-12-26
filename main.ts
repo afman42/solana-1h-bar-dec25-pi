@@ -88,12 +88,15 @@ function buyOrders(state: BarsState, syms: string[], slots: number): OrderInput[
   const entering = syms.filter((s) => !state.positions.has(s) && state.close(s) !== null);
   if (entering.length === 0) return [];
   const slice = state.cash / BigInt(entering.length);
+  // Concentration cap: one name never gets more than 30% of cash in a single reply.
+  const perNameCap = (state.cash * 30n) / 100n;
   const minNotional = BigInt(state.hello.fees.min_notional_quote_units);
   const orders: OrderInput[] = [];
   for (const sym of entering) {
     if (orders.length >= slots) break;
     const room = state.weightRoom(sym);
     let amt = slice < room ? slice : room;
+    if (amt > perNameCap) amt = perNameCap;
     // Never send a dust order the fees make meaningless, nor exceed the weight cap.
     if (amt <= 0n || amt < minNotional) continue;
     orders.push({ side: 'buy', symbol: sym, notional_quote_units: amt, max_slippage_bps: SLIP });
